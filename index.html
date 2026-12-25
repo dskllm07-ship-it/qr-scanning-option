@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart QR Matching System</title>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        body {
+            font-family: sans-serif;
+            background-color: #f4f4f9;
+            margin: 0;
+            padding: 20px;
+            text-align: center;
+        }
+        #reader {
+            width: 300px;
+            margin: 20px auto;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .result {
+            margin-top: 20px;
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+        }
+        .match-card {
+            background: #fff;
+            border: 1px solid #ddd;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px auto;
+            max-width: 350px;
+            display: none;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+        }
+        .match-card img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 6px;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <h2>Smart QR Matching System</h2>
+    <div id="reader"></div>
+    <div class="result" id="match-result">QR குறியீட்டை ஸ்கேன் செய்யவும்...</div>
+    
+    <div class="match-card" id="match-card">
+        <h3>பரிந்துரைக்கப்படும் மேட்சிங்:</h3>
+        <div id="match-content"></div>
+    </div>
+
+    <script>
+        let sheetData = [];
+
+        // உங்கள் Google Sheet CSV தரவை இறக்குதல்
+        async function loadSheetData() {
+            const url = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vR9dLQH463UCv8XXWBEmmLOgSbfXHqZvtKPHLkqVa1ZqG6cbwvCDe_xuDwU7b0WNvsOaT09uG1yOH4f/pub?gid=2051676453&single=true&output=csv';
+            try {
+                const response = await fetch(url);
+                const data = await response.text();
+                const rows = data.split('\n').map(row => row.split(','));
+                sheetData = rows.slice(1); // ஹெடர் வரிசையை நீக்குதல்
+                console.log("தரவு வெற்றிகரமாக ஏற்றப்பட்டது!");
+            } catch (error) {
+                console.error("தரவு ஏற்ற முடியவில்லை:", error);
+                document.getElementById('match-result').innerText = "Sheet தரவைப் பெற முடியவில்லை.";
+            }
+        }
+
+        loadSheetData();
+
+        function onScanSuccess(decodedText) {
+            document.getElementById('match-result').innerText = "ஸ்கேன் செய்யப்பட்டது: " + decodedText;
+            
+            // தரவில் தேடுதல் (முதல் காலம் = QR ID)
+            let foundMatch = null;
+            for (let row of sheetData) {
+                if (row[0] && row[0].trim() === decodedText.trim()) {
+                    foundMatch = row;
+                    break;
+                }
+            }
+
+            if (foundMatch) {
+                document.getElementById('match-result').innerText = "மேட்சிங் கிடைத்துவிட்டது!";
+                document.getElementById('match-content').innerHTML = `
+                    <p><strong>ஐடி:</strong> ${foundMatch[0]}</p>
+                    <p><strong>பரிந்துரை:</strong> ${foundMatch[1] || 'தகவல் இல்லை'}</p>
+                    ${foundMatch[2] ? `<img src="${foundMatch[2].trim()}" alt="Matching Image">` : ''}
+                `;
+                document.getElementById('match-card').style.display = 'block';
+            } else {
+                document.getElementById('match-result').innerText = "இந்த குறியீட்டிற்கான மேட்சிங் இல்லை.";
+                document.getElementById('match-card').style.display = 'none';
+            }
+        }
+
+        let html5QrCode = new Html5Qrcode("reader");
+        html5QrCode.start(
+            { facingMode: "environment" },
+            { fps: 10, qrbox: 250 },
+            onScanSuccess
+        ).catch(err => {
+            console.error("கேமரா தொடங்க முடியவில்லை:", err);
+            document.getElementById('match-result').innerText = "கேமராவைத் திறக்க அனுமதி (Allow) கொடுக்கவும்.";
+        });
+    </script>
+</body>
+</html>
